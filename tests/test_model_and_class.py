@@ -9,6 +9,7 @@ import model_check
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SC = yaml.safe_load((ROOT / "k8s" / "storageclass-gp3a-large.yaml").read_text())
+MAZ = yaml.safe_load((ROOT / "k8s" / "storageclass-gp3-multi-az.yaml").read_text())
 
 
 def test_ec2_model_has_the_new_volume_types_and_fields():
@@ -40,7 +41,18 @@ def test_storage_class_is_opt_in_and_sets_everything_that_costs_money():
     assert p["type"] == "gp3a"
     assert int(p["iops"]) >= 1000 and int(p["throughput"]) >= 125
     assert p["encrypted"] == "true"
-    assert "discard" in SC["mountOptions"]
+    assert "mountOptions" not in SC, "v1.69.0 trims on a timer by default, discard is opt-in"
     assert SC["volumeBindingMode"] == "WaitForFirstConsumer"
     assert SC["allowVolumeExpansion"] is True
     assert SC["provisioner"] == "ebs.csi.aws.com"
+
+
+def test_multi_az_storage_class_uses_a_type_that_supports_multi_az():
+    p = MAZ["parameters"]
+    assert MAZ["metadata"]["name"] == "gp3-multi-az"
+    assert "annotations" not in MAZ["metadata"], "must not be the default class"
+    assert p["configurationType"] == "multi-az-1"
+    assert p["type"] in ("gp3", "io2"), "Multi-AZ is gp3 and io2 only, not gp3a or io2a"
+    assert MAZ["volumeBindingMode"] == "WaitForFirstConsumer"
+    assert p["encrypted"] == "true"
+    assert int(p["iops"]) >= 3000 and int(p["throughput"]) >= 125

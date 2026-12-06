@@ -1,0 +1,18 @@
+# A Multi-AZ gp3 volume: one active replica, one standby replica in another zone, every write
+# acknowledged only after both have it. Needs aws-ebs-csi-driver v1.69.0 or newer, at least two
+# zones among your nodes, and the extra IAM permissions from the driver's install docs.
+# Multi-AZ is gp3 and io2 only. It is not available for gp3a or io2a.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3-multi-az
+provisioner: ebs.csi.aws.com
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+parameters:
+  type: gp3
+  iops: "3000"
+  throughput: "125"
+  encrypted: "true"
+  csi.storage.k8s.io/fstype: ext4
+  configurationType: multi-az-1

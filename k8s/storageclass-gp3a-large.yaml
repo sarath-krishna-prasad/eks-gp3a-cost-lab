@@ -1,6 +1,11 @@
 # An opt-in class for large, mostly empty volumes. Do not make this the default class.
 # gp3a bills stored data and includes no performance, so a small PVC costs more here than
 # on gp3. See the README for the arithmetic.
+#
+# No discard mount option on purpose. aws-ebs-csi-driver v1.69.0 runs fstrim on staged
+# filesystems on a timer (24h by default, node.fstrimInterval in the Helm chart), and its
+# docs recommend periodic TRIM over continuous TRIM for most workloads. Add discard only
+# if deleted data must stop billing within seconds and you accept the IOPS it costs.
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:
@@ -14,5 +19,3 @@ parameters:
   throughput: "125"
   encrypted: "true"
   csi.storage.k8s.io/fstype: ext4
-mountOptions:
-  - discard             # without this, deleted data keeps billing
