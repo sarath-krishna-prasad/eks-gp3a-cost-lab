@@ -1,0 +1,7 @@
+botocore 1.44.19
+VolumeType enum: ['standard', 'io1', 'io2', 'gp2', 'sc1', 'st1', 'gp3', 'gp3a', 'io2a']
+CreateVolume new members: ['MultiAvailabilityZoneConfiguration', 'TrimOnAttach']
+FailoverVolumes exists: True
+multi-AZ gp3 CreateVolume request: valid -> vol-stub
+FailoverVolumes request: valid -> []
+gp3a CreateVolume with TrimOnAttach: valid -> vol-stub2

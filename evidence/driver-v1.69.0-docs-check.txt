@@ -1,0 +1,18 @@
+# Re-check of aws-ebs-csi-driver docs at v1.69.0 (published 2026-12-01T19:03:41Z), 2026-12-07
+# git grep over the tagged tree, no cluster involved
+
+$ git show v1.69.0:docs/parameters.md | grep -n -i "gp3a\|configurationType\|trimOnAttach"
+11:| "type"                       | io1, io2, io2a, gp2, gp3, gp3a, sc1, st1, standard | gp3*    | EBS volume type.                                                                                                                                                                                                                                                                                                                 
+12:| "iopsPerGB"                  |                                                 |         | I/O operations per second per GiB. Can be specified for IO1, IO2, IO2A, GP3, and GP3A. If `iopsPerGB * <volume size>` exceeds volume limits, the IOPS will be capped at the maximum allowed for that volume type and the call will succeed.                                                                                         
+15:| "iops"                       |                                                 |         | I/O operations per second. Can be specified for IO1, IO2, IO2A, GP3, and GP3A volumes.                                                                                                                                                                                                                                              
+16:| "throughput"                 |                                                 | 125     | Throughput in MiB/s. Only effective when gp3 or gp3a volume type is specified. If empty, it will set to 125MiB/s as documented [here](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ebs-volume-types.html).                                                                                                                   
+27:| "trimOnAttach"               | enabled, disabled                               |         | Sets the volume's `TrimOnAttach`. Can't be used when cloning a volume. |
+28:| "configurationType"          | multi-az-1                                        |         | EBS volume configuration. A value of `multi-az-1` creates a Multi-AZ volume with one standby Availability Zone. The topology requirements must contain at least two distinct Availability Zones. The driver selects the standby Availability Zone with the lowest network latency from the primary Availability Zone. The driver a
+
+$ git show v1.69.0:docs/trim.md   # periodic trimming section
+With the `discard` mount option in the StorageClass `mountOptions`, the filesystem sends TRIM whenever it frees blocks (continuous TRIM). We recommend periodic TRIM for most workloads. Like reads and writes, TRIM commands use your volume's provisioned IOPS. With continuous TRIM, every file deletion sends a command right away. During heavy deletes, such as database compaction or log rotation, these commands compete wi
+
+## Periodic trimming
+
+$ git show v1.69.0:docs/options.md | grep -n fstrim-interval
+25:| fstrim-interval                       | 168h                    | 24h                                              | How often to run fstrim on the filesystems of the volumes staged on a Linux node, so that EBS can free the blocks that they no longer use. Requires `--csi-mount-point-prefix`. 0 

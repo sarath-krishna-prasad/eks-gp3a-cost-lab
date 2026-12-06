@@ -1,0 +1,35 @@
+# trim-lab run on 2026-12-07 (IST), Linux box, loop device, sudo. A simulation of file system behavior, not EBS.
+# Reproduced the numbers from the first run on 2026-12-01.
+
+## fs=ext4 loop=/dev/loop0 discard_max_bytes=4294966784
+after mkfs (nodiscard):            67 MiB allocated in backing file
+### mount with default options (what the EBS CSI driver does unless you add mountOptions)
+rw,relatime
+after writing 1 GiB:               1091 MiB allocated in backing file
+after rm + sync:                   1091 MiB allocated in backing file
+/tmp/trimlab-ext4: 3.9 GiB (4142604288 bytes) trimmed
+after fstrim:                      67 MiB allocated in backing file
+### mount -o discard (StorageClass mountOptions: [discard])
+rw,relatime,discard
+after writing 1 GiB:               1091 MiB allocated in backing file
+online discard, 3s after rm:   67 MiB allocated in backing file
+online discard, 10s after rm:   67 MiB allocated in backing file
+online discard, 30s after rm:   67 MiB allocated in backing file
+online discard, 60s after rm:   67 MiB allocated in backing file
+
+## fs=xfs loop=/dev/loop0 discard_max_bytes=4294966784
+after mkfs (nodiscard):            64 MiB allocated in backing file
+### mount with default options (what the EBS CSI driver does unless you add mountOptions)
+rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota
+after writing 1 GiB:               1088 MiB allocated in backing file
+after rm + sync:                   1088 MiB allocated in backing file
+/tmp/trimlab-xfs: 4 GiB (4294967296 bytes) trimmed
+after fstrim:                      64 MiB allocated in backing file
+### mount -o discard (StorageClass mountOptions: [discard])
+rw,relatime,attr2,discard,inode64,logbufs=8,logbsize=32k,noquota
+after writing 1 GiB:               1088 MiB allocated in backing file
+online discard, 3s after rm:   1088 MiB allocated in backing file
+online discard, 10s after rm:   1088 MiB allocated in backing file
+online discard, 30s after rm:   64 MiB allocated in backing file
+online discard, 60s after rm:   64 MiB allocated in backing file
+

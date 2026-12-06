@@ -1,0 +1,11 @@
+
+### kube-apiserver v1.37.0, MutablePVNodeAffinity=false
+StorageClass gp3a-big dry-run: accepted (the API server does not validate EBS parameters; the CSI driver and EC2 do)
+created PV pgdata-maz pinned to topology.kubernetes.io/zone=us-east-1a
+update nodeAffinity us-east-1a -> us-east-1b (simulating post-failover fix): REJECTED
+   PersistentVolume "pgdata-maz" is invalid: nodeAffinity: Invalid value: {"Required":{"NodeSelectorTerms":[{"MatchExpressions":[{"Key":"topology.kubernetes.io/zone","Operator":"In","Values":["us-east-1b"]}],"MatchFields":null}]}}: field is immutable, except for updating from beta label to GA
+
+### kube-apiserver v1.37.0, MutablePVNodeAffinity=true
+StorageClass gp3a-big dry-run: accepted (the API server does not validate EBS parameters; the CSI driver and EC2 do)
+created PV pgdata-maz pinned to topology.kubernetes.io/zone=us-east-1a
+update nodeAffinity us-east-1a -> us-east-1b: ACCEPTED

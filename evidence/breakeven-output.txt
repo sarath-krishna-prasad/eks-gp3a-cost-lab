@@ -1,0 +1,33 @@
+ PVC size   used |      gp3 | gp3a@3000 | gp3a@1000 | cheaper
+     20Gi     8G | $   1.60 | $   23.14 | $   13.14 | gp3
+     50Gi    30G | $   4.00 | $   24.90 | $   14.90 | gp3
+    100Gi    40G | $   8.00 | $   25.70 | $   15.70 | gp3
+    200Gi    60G | $  16.00 | $   27.30 | $   17.30 | gp3
+    500Gi   200G | $  40.00 | $   38.50 | $   28.50 | gp3a
+   1000Gi   300G | $  80.00 | $   46.50 | $   36.50 | gp3a
+   1000Gi   900G | $  80.00 | $   86.50 | $   76.50 | gp3a (only at 1000 IOPS)
+   2000Gi   600G | $ 160.00 | $   68.50 | $   58.50 | gp3a
+   4000Gi  1200G | $ 320.00 | $  104.50 | $   94.50 | gp3a
+
+Fixed performance floor per gp3a volume: 3000 IOPS+125 MB/s = $22.50/mo, 1000 IOPS+125 MB/s = $12.50/mo
+Unused GB needed on gp3 to pay for that floor: 281 GB (3000 IOPS), 156 GB (1000 IOPS)
+
+Used GB below which gp3a is cheaper than gp3, per PVC:
+       20Gi at 3000 IOPS: never, the floor alone costs more
+       20Gi at 1000 IOPS: never, the floor alone costs more
+       50Gi at 3000 IOPS: never, the floor alone costs more
+       50Gi at 1000 IOPS: never, the floor alone costs more
+      100Gi at 3000 IOPS: never, the floor alone costs more
+      100Gi at 1000 IOPS: never, the floor alone costs more
+      200Gi at 3000 IOPS: never, the floor alone costs more
+      200Gi at 1000 IOPS: 44 GB
+      500Gi at 3000 IOPS: 219 GB
+      500Gi at 1000 IOPS: 344 GB
+     1000Gi at 3000 IOPS: 792 GB
+     1000Gi at 1000 IOPS: 958 GB
+     1000Gi at 3000 IOPS: 792 GB
+     1000Gi at 1000 IOPS: 958 GB
+     2000Gi at 3000 IOPS: always, even when the volume is full
+     2000Gi at 1000 IOPS: always, even when the volume is full
+     4000Gi at 3000 IOPS: always, even when the volume is full
+     4000Gi at 1000 IOPS: always, even when the volume is full
