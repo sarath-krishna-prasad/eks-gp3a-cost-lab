@@ -1,0 +1,4 @@
+boto3>=1.44.16
+PyYAML>=6.0
+pytest>=8.0
+ruff>=0.6
