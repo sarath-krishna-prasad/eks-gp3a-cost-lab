@@ -1,0 +1,43 @@
+# probes/driver-v1.69.0/run.sh, 2026-12-07 IST. aws-ebs-csi-driver tag v1.69.0, mocked cloud layer, no AWS calls, no cluster.
+
+# aws-ebs-csi-driver v1.69.0 48df4b2
+## probe: StorageClass parameters through the controller
+    zz_probe_test.go:85: handed to the cloud layer: {"ConfigurationType":"multi-az-1","IOPS":3000,"Throughput":125,"TopologyZones":[{"Name":"us-east-1a","ID":""},{"Name":"us-east-1b","ID":""},{"Name":"us-east-1c","ID":""}],"TrimOnAttach":"","VolumeType":"gp3"}
+    zz_probe_test.go:102: PV topology (becomes nodeAffinity): [us-east-1a us-east-1b], isMultiAz="true"
+    zz_probe_test.go:85: handed to the cloud layer: {"ConfigurationType":null,"IOPS":1000,"Throughput":125,"TopologyZones":null,"TrimOnAttach":"","VolumeType":"gp3a"}
+    zz_probe_test.go:102: PV topology (becomes nodeAffinity): [us-east-1a], isMultiAz="false"
+    zz_probe_test.go:85: handed to the cloud layer: {"ConfigurationType":null,"IOPS":0,"Throughput":0,"TopologyZones":null,"TrimOnAttach":"","VolumeType":"gp3a"}
+    zz_probe_test.go:102: PV topology (becomes nodeAffinity): [us-east-1a], isMultiAz="false"
+    zz_probe_test.go:85: handed to the cloud layer: {"ConfigurationType":null,"IOPS":1000,"Throughput":0,"TopologyZones":null,"TrimOnAttach":"disabled","VolumeType":"gp3a"}
+    zz_probe_test.go:102: PV topology (becomes nodeAffinity): [us-east-1a], isMultiAz="false"
+    zz_probe_test.go:95: CreateVolume error: rpc error: code = InvalidArgument desc = The only supported configurationType is multi-az-1
+--- PASS: TestProbeStorageClasses (0.00s)
+    --- PASS: TestProbeStorageClasses/storageclass-gp3-multi-az.yaml (0.00s)
+    --- PASS: TestProbeStorageClasses/storageclass-gp3a-large.yaml (0.00s)
+    --- PASS: TestProbeStorageClasses/gp3a_with_only_type_set (0.00s)
+    --- PASS: TestProbeStorageClasses/trimOnAttach_disabled_on_gp3a (0.00s)
+    --- PASS: TestProbeStorageClasses/configurationType_multi-az-2 (0.00s)
+PASS
+ok  	github.com/kubernetes-sigs/aws-ebs-csi-driver/pkg/driver	0.021s
+## the driver's own tests for Multi-AZ, failover, TRIM and standby zone selection
+--- PASS: TestCreateVolumeMultiAZ (0.00s)
+--- PASS: TestCreateVolumeMultiAZTopology (0.00s)
+--- PASS: TestTrimFilesystems (0.00s)
+--- PASS: TestTrimFilesystemsListError (0.00s)
+--- PASS: TestNodeUnstageVolumeStopsTrim (0.00s)
+--- PASS: TestStopTrim (0.00s)
+ok  	github.com/kubernetes-sigs/aws-ebs-csi-driver/pkg/driver	0.022s
+--- PASS: TestAttachDiskRejectsMultiAZHyperPod (0.00s)
+--- PASS: TestAttachDiskFailsOverMultiAZVolume (0.00s)
+--- PASS: TestAttachDiskMultiAZCheckVolumeNotFound (0.00s)
+--- PASS: TestAttachDiskProbesVolumeWithoutMultiAZMarker (0.00s)
+--- PASS: TestResizeOrModifyDiskMultiAZIOPSProbe (0.00s)
+--- PASS: TestGetVolumeLimitsMultiAZ (0.00s)
+--- PASS: TestSetMultiAZConfiguration (0.00s)
+--- PASS: TestFailoverVolumeNotReadyDoesNotWait (0.00s)
+--- PASS: TestCreateDiskMultiAZ (0.00s)
+--- PASS: TestCreateDiskMultiAZRequiresZones (0.00s)
+--- PASS: TestFailoverIfNeededValidation (0.00s)
+--- PASS: TestSelectStandbyZones (0.00s)
+--- PASS: TestFailoverVolume (0.00s)
+ok  	github.com/kubernetes-sigs/aws-ebs-csi-driver/pkg/cloud	0.219s

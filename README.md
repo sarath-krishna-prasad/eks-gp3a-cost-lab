@@ -6,9 +6,9 @@ Everything here runs offline or against a throwaway local control plane. There i
 
 ## A correction before anything else
 
-I first looked at this on December 1 against `aws-ebs-csi-driver` v1.68.1. At that point the driver had no code for Multi-AZ volumes, `TrimOnAttach`, or `gp3a`. Release v1.69.0 came out later that same day, and its docs describe all three: a `configurationType: multi-az-1` StorageClass parameter that provisions Multi-AZ volumes and fails them over before attach, a `trimOnAttach` parameter, `gp3a` and `io2a` in the `type` list, and a node plugin that runs `fstrim` on a timer by default. I re-read those docs on December 7 and saved the lines in [`evidence/driver-v1.69.0-docs-check.txt`](evidence/driver-v1.69.0-docs-check.txt).
+I first looked at this on December 1 against `aws-ebs-csi-driver` v1.68.1. At that point the driver had no code for Multi-AZ volumes, `TrimOnAttach`, or `gp3a`. Release v1.69.0 came out later that same day and adds all three. The StorageClass parameters are `configurationType: multi-az-1` and `trimOnAttach`, `gp3a` and `io2a` are accepted as `type`, and the node plugin runs `fstrim` on a timer (24h by default).
 
-So anything I say about what the driver cannot do is out of date. I have not run v1.69.0 against a real cluster. What I kept in this repo are the parts that do not depend on the driver version: the cost arithmetic, the file system behavior, and one Kubernetes API behavior.
+Since then I have read the v1.69.0 docs and source, and run the driver's own Multi-AZ, failover and TRIM unit tests at that tag. I also ran the StorageClass files in this repo through the v1.69.0 controller with a mocked cloud layer (`probes/driver-v1.69.0/`). That shows what the driver sends to EC2 and what zones it puts on the PersistentVolume. It does not show what EC2 or a cluster does with it. I have not run v1.69.0 against a real cluster or a real volume.
 
 ## What is in here
 
@@ -16,6 +16,8 @@ So anything I say about what the driver cannot do is out of date. I have not run
 | --- | --- |
 | `gp3a_breakeven.py` | gp3 versus gp3a monthly cost for a PVC, with rates you can change |
 | `k8s/storageclass-gp3a-large.yaml` | an opt-in StorageClass for large, mostly empty volumes |
+| `k8s/storageclass-gp3-multi-az.yaml` | a Multi-AZ gp3 StorageClass for driver v1.69.0 and newer |
+| `probes/driver-v1.69.0/` | runs these StorageClass files through the v1.69.0 controller with a mocked cloud layer |
 | `model_check.py` | checks the new fields against the EC2 API model in botocore, offline |
 | `trim-lab/trim_lab.sh` | shows when deleted data stops counting as used, on ext4 and XFS |
 | `pv-affinity/` | a real kube-apiserver check that a PV's zone `nodeAffinity` is immutable |
@@ -25,11 +27,11 @@ So anything I say about what the driver cannot do is out of date. I have not run
 
 **gp3a has a performance floor, so small volumes get more expensive.** gp3 includes 3000 IOPS and 125 MB/s in the storage price. gp3a includes nothing and has a minimum of 1000 IOPS and 125 MB/s. With the example rates on the EBS pricing page that is $12.50 to $22.50 a month before a single byte is stored, which is the price of 156 to 281 GB of unused space on gp3. A 20 GiB scratch PVC with 8 GB in it costs $1.60 on gp3 and $13.14 or more on gp3a. A 2 TiB volume with 600 GB in it is the opposite case, $160 against $58.50 to $68.50. I would not make gp3a the default StorageClass.
 
-**Set `iops` and `throughput` explicitly.** The API reference says that omitting IOPS on gp3a gives you 3000, and you pay for all of it. My StorageClass sets 1000 and 125.
+**Set `iops` and `throughput` explicitly.** The API reference says that omitting IOPS on gp3a gives you 3000, and you pay for all of it. With only `type: gp3a` set, the v1.69.0 controller sends neither value to the cloud layer (probe output), so that default would apply. My StorageClass sets 1000 and 125.
 
-**On gp3a, free space only stops billing when the file system sends TRIM.** I simulated used-space billing with a sparse file behind a loop device. With default mount options, deleting a 1 GiB file freed nothing in the backing file until `fstrim` ran. With `mount -o discard`, ext4 freed it at once and XFS freed it between 10 and 30 seconds later. This is a simulation of file system behavior and not of EBS. The v1.69.0 docs say the node plugin now runs `fstrim` for you, so check what your driver version does before adding `discard`. Continuous TRIM uses provisioned IOPS, and the driver docs recommend periodic TRIM for most workloads.
+**On gp3a, free space only stops billing when the file system sends TRIM.** I simulated used-space billing with a sparse file behind a loop device. With default mount options, deleting a 1 GiB file freed nothing in the backing file until `fstrim` ran. With `mount -o discard`, ext4 freed it at once and XFS freed it between 10 and 30 seconds later. This is a simulation of file system behavior and not of EBS. In v1.69.0 the node plugin runs `fstrim` for you every 24 hours unless you change `node.fstrimInterval`, and it skips volumes attached with `TrimOnAttach` disabled. The driver docs recommend periodic TRIM over continuous TRIM for most workloads, because every TRIM uses provisioned IOPS. So my StorageClass no longer adds `discard`. A deleted file can keep billing until the next trim, which I have not measured on a real volume.
 
-**A PV's `nodeAffinity` cannot be edited.** On a real kube-apiserver v1.37.0 the update is rejected with `field is immutable`. It is accepted when the alpha gate `MutablePVNodeAffinity` is on. That matters if you provision a Multi-AZ volume by hand, as a static PV pinned to the active zone, and then fail it over, because the PV still names the old zone. I did not test how v1.69.0 handles this when it provisions the volume itself.
+**A PV's `nodeAffinity` cannot be edited, and the driver now avoids needing to.** On a real kube-apiserver v1.37.0 the update is rejected with `field is immutable`. It is accepted when the alpha gate `MutablePVNodeAffinity` is on. That would have been a problem for a Multi-AZ volume pinned by hand to its active zone and then failed over. In the v1.69.0 probe, the controller returns both the active and the standby zone as the volume's topology (`[us-east-1a us-east-1b]`), so the PV can name both zones from the start. I read that in the controller code and saw it in the probe. I did not run the external-provisioner that turns it into `nodeAffinity`, and I have not seen it on a cluster.
 
 ## Run it
 
@@ -104,14 +106,14 @@ Full outputs are in [`evidence/`](evidence/).
 
 ## Tests
 
-`pytest` runs 24 tests. They cover the cost formulas against the numbers above, the break-even point, the command line options and their error cases, the EC2 model fields, example `CreateVolume` and `FailoverVolumes` requests validated by botocore's `Stubber`, a malformed request being rejected, and the StorageClass (opt-in, performance set, `discard`, `WaitForFirstConsumer`, encrypted). CI runs them on Python 3.10 and 3.13 and runs `shellcheck` on the TRIM script. CI does not run the TRIM lab or the PV experiment, because they need root and downloaded control plane binaries.
+`pytest` runs 25 tests. They cover the cost formulas against the numbers above, the break-even point, the command line options and their error cases, the EC2 model fields, example `CreateVolume` and `FailoverVolumes` requests validated by botocore's `Stubber`, a malformed request being rejected, and both StorageClass files (opt-in, performance set, `WaitForFirstConsumer`, encrypted, Multi-AZ only on a type that supports it). CI runs them on Python 3.10 and 3.13 and runs `shellcheck` on the TRIM script. CI does not run the TRIM lab, the PV experiment or the driver probe, because they need root, downloaded control plane binaries, or a clone of the driver. The probe is `probes/driver-v1.69.0/run.sh`; it needs git and Go.
 
 ## Limits
 
 - The prices are examples from the pricing page. They change by Region and over time.
 - `model_check.py` shows that a request is valid for the botocore model. It does not show that EC2 accepts it for your account.
 - The TRIM lab simulates used-space billing with allocated blocks in a file. EBS reports `VolumeConsumedBytes` its own way, so compare that metric with `df` on a real volume before trusting any saving.
-- I have not tested Multi-AZ volumes, `FailoverVolumes`, or driver v1.69.0 on a real cluster.
+- I have not tested Multi-AZ volumes, `FailoverVolumes`, or driver v1.69.0 on a real cluster. The probe uses the driver's own mock of the cloud layer.
 - I have not checked what Amazon Linux 2023 or Bottlerocket do about periodic TRIM on their own.
 - EKS Auto Mode uses a different storage provisioner (`ebs.csi.eks.amazonaws.com`). When I looked, its documented `type` list did not include `gp3a`. I have not rechecked.
 - The Multi-AZ limitation list in the EBS docs (managed instances, Auto Scaling groups, Spot, copy volume) is something I read and did not test.
@@ -122,7 +124,7 @@ Full outputs are in [`evidence/`](evidence/).
 - Amazon EBS User Guide: Multi-AZ volumes, and General Purpose SSD volumes
 - Amazon EBS pricing page, the gp3 and gp3a examples
 - Amazon EC2 API Reference: CreateVolume and FailoverVolumes, through the botocore 1.44.19 model
-- `kubernetes-sigs/aws-ebs-csi-driver` v1.69.0: `docs/parameters.md`, `docs/trim.md`, `docs/options.md`
+- `kubernetes-sigs/aws-ebs-csi-driver` v1.69.0: `CHANGELOG.md`, `docs/parameters.md`, `docs/trim.md`, `docs/options.md`, `docs/install.md`, `pkg/driver/controller.go`, `pkg/cloud/cloud.go`
 - Kubernetes v1.37.0 `kube-apiserver` feature gates, `MutablePVNodeAffinity`
 
 ## License
